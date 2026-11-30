@@ -1096,3 +1096,23 @@ picture{display:contents}
 
 /* 2026-11-18 광고 검토: 거리 기준을 기관명과 분리해 표시 */
 .distance-note{display:block;font-size:12px;line-height:1.4;margin:6px 0;color:inherit}.demand-map h3{font-size:24px;line-height:1.5}.demand-map p{line-height:1.8}
+
+/* ═══════════ 11-30 배치도 브랜드 카드: 마우스를 올리지 않아도 브랜드·호실이 처음부터 보이게(분양대행 요청) ═══════════ */
+.fp-co-on .fp-svg{min-width:1200px}                 /* 카드 글자가 읽히는 크기 아래로는 줄이지 않고 옆으로 밀기 */
+@media(max-width:900px){.fp-co-on .fp-svg{min-width:1320px}}
+.fp[data-mode="zone"] .fp-co,.fp[data-mode="zone"] .fp-co-fade{display:none}
+.fp-co-fade{pointer-events:none}
+.co{cursor:pointer;transition:opacity .25s}
+.co:focus{outline:none}
+.co-box{fill:var(--c);stroke:rgba(255,255,255,.9);stroke-width:1.5;transition:stroke .2s,stroke-width .2s}
+.co-in{fill:#fff}
+.co-st{fill:var(--ct,#fff);font-size:17px;font-weight:800;text-anchor:middle}
+.co-wm{fill:var(--navy);font-weight:900;text-anchor:middle}
+.co-nm{fill:var(--navy);font-weight:800;text-anchor:middle}
+.co-no{fill:#5B6275;font-size:17.5px;font-weight:700;text-anchor:middle}
+.co-line{stroke:rgba(255,255,255,.8);stroke-width:2;stroke-dasharray:7 6;pointer-events:none;transition:stroke .2s}
+.co-dot{fill:var(--c);stroke:#fff;stroke-width:3;pointer-events:none}
+.co:hover .co-box,.co:focus .co-box,.co.on .co-box{stroke:var(--orange);stroke-width:4}
+.co:hover .co-line,.co:focus .co-line,.co.on .co-line{stroke:var(--orange);stroke-width:3;stroke-dasharray:none}
+.co.dim{opacity:.22}
+.u.hl polygon{fill-opacity:1;stroke:var(--orange);stroke-width:5}

@@ -8,7 +8,7 @@
   var cms = {};
   try { cms = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { cms = {}; }
   // 11-23 LOI 호실 재설정: 관리자에서 바꿔 둔 호실 상태(이 브라우저에만 저장)를 한 번 비워 새 기준값이 보이게
-  try { if (localStorage.getItem('artera.state.v') !== '20261123') { if (cms.state) { delete cms.state; localStorage.setItem(KEY, JSON.stringify(cms)); } localStorage.setItem('artera.state.v', '20261123'); } } catch (e) { /* 무시 */ }
+  try { if (localStorage.getItem('artera.state.v') !== '20261130') { if (cms.state) { delete cms.state; localStorage.setItem(KEY, JSON.stringify(cms)); } localStorage.setItem('artera.state.v', '20261130'); } } catch (e) { /* 무시 */ }
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
@@ -262,7 +262,7 @@
     list.sort(function (a, b) { return order[a.lease] - order[b.lease]; });
     box.innerHTML = list.map(function (x) {
       var lg = logoOf(x.brand);
-      return '<div class="brand"><span class="bs" style="background:' + x.c.color + '">' + esc(x.label) + '</span><div class="blogo">' + (lg ? '<img src="' + lg + '" alt="' + esc(x.brand) + ' 로고" loading="lazy">' : '<b class="bn">' + esc(x.brand) + '</b>') + '</div><b class="bn2">' + esc(x.brand) + '</b><span class="bu">' + rangeOf(x.units) + ' · ' + esc((x.note || '').split('·')[0]) + '</span></div>';
+      return '<div class="brand"><span class="bs" style="background:' + x.c.color + '">' + esc(x.label) + '</span><div class="blogo">' + (lg ? '<img src="' + lg + '" alt="' + esc(x.brand) + ' 로고" loading="lazy">' : '<b class="bn">' + esc(x.brand) + '</b>') + '</div>' + (lg ? '<b class="bn2">' + esc(x.brand) + '</b>' : '') + '<span class="bu">' + rangeOf(x.units) + ' · ' + esc((x.note || '').split('·')[0]) + '</span></div>';
     }).join('');
   });
 
@@ -276,6 +276,7 @@
       g.style.setProperty('--f', c.color); g.style.setProperty('--t', c.text);
       g.classList.toggle('dim', dong !== 'all' && String(u.dong) !== dong);
     });
+    $$('.co', fp).forEach(function (c) { c.classList.toggle('dim', dong !== 'all' && c.getAttribute('data-cd') !== dong); });
     var lg = $('[data-legend]', fp);
     if (lg) lg.innerHTML = mode === 'zone'
       ? Object.keys(ZONES).map(function (k) { return '<span><i style="background:' + ZONES[k].color + '"></i>' + ZONES[k].label.replace(' zone', '') + '</span>'; }).join('')
@@ -303,8 +304,9 @@
   function selectUnit(fp, no, quiet) {
     var u = byNo[no]; if (!u) return;
     $$('.u', fp).forEach(function (g) { g.classList.toggle('on', g.getAttribute('data-no') === no); });
+    $$('.co', fp).forEach(function (c) { c.classList.toggle('on', (',' + c.getAttribute('data-nos') + ',').indexOf(',' + no + ',') >= 0); });
     var p = $('[data-panel]', fp); p.innerHTML = panelHtml(u);
-    var cl = $('.pn-close', p); if (cl) cl.addEventListener('click', function () { $$('.u', fp).forEach(function (g) { g.classList.remove('on'); }); p.innerHTML = FP_EMPTY; paint(fp); });
+    var cl = $('.pn-close', p); if (cl) cl.addEventListener('click', function () { $$('.u, .co', fp).forEach(function (g) { g.classList.remove('on'); }); p.innerHTML = FP_EMPTY; paint(fp); });
     if (quiet) return;
     var h = $('.fp-hint', fp); if (h) h.classList.add('hide');
     if (innerWidth < 1180) p.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -325,8 +327,115 @@
     tip.style.top = (y + th + 40 > innerHeight - 70 ? y - th - 40 : y) + 'px';
   }
   function hideTip() { if (tip) tip.hidden = true; }
+
+  // ── 11-30 배치도 브랜드 카드(분양대행 요청): 마우스를 올리지 않아도 브랜드·호실이 처음부터 보이게.
+  //    같은 브랜드가 붙어 있는 호실을 한 묶음으로 → LOI 는 위 줄, 입점 확정·영업 중은 아래 줄 카드 + 호실까지 점선.
+  //    호실 상태(관리자 변경분 포함)에서 그때그때 그리므로 관리자에서 바꾸면 카드도 같이 바뀜. 배치도 쪽(fp-full)에서만.
+  var SVGNS = 'http://www.w3.org/2000/svg';
+  function sv(tag, at, txt) { var e = document.createElementNS(SVGNS, tag); Object.keys(at || {}).forEach(function (k) { e.setAttribute(k, at[k]); }); if (txt != null) e.textContent = txt; return e; }
+  function emW(s) { var w = 0; for (var i = 0; i < s.length; i++) { var c = s.charCodeAt(i); w += c > 0x2E80 ? 1 : c === 32 ? 0.3 : c === 183 ? 0.45 : 0.6; } return w; } // 글자 폭 어림(한글 1, 영문·숫자 0.6)
+  function buildCallouts(fp) {
+    var svg = $('.fp-svg', fp); if (!svg) return null;
+    var vb = (svg.getAttribute('viewBox') || '').trim().split(/[\s,]+/).map(Number); if (vb.length !== 4) return null;
+    var X0 = vb[0], Y0 = vb[1], W = vb[2], H = vb[3];
+    var groups = [], cur = null;
+    UNITS.forEach(function (u) {
+      var has = brandsOf(u).length && u.s.lease !== 'open';
+      var key = has ? [u.dong, u.s.lease, u.s.sale, brandText(u)].join('|') : '';
+      if (has && cur && cur.key === key) cur.units.push(u);
+      else if (has) { cur = { key: key, units: [u], top: u.s.lease === 'loi' }; groups.push(cur); }
+      else cur = null;
+    });
+    if (!groups.length) return null;
+    // 점선이 닿는 자리: 묶음 가운데 세로선이 호실 테두리와 만나는 곳에서 안쪽으로 조금 — 호실 번호 글자를 가리지 않게 카드 쪽 변 가까이에
+    groups.forEach(function (g) {
+      var xs = [], polys = g.units.map(function (u) { return u.poly.split(/\s+/).map(function (p) { var q = p.split(','); xs.push(+q[0]); return [+q[0], +q[1]]; }); });
+      var cx = (Math.min.apply(0, xs) + Math.max.apply(0, xs)) / 2, hit = [];
+      polys.forEach(function (pt) {
+        pt.forEach(function (a, i) {
+          var b = pt[(i + 1) % pt.length];
+          if (a[0] !== b[0] && (cx - a[0]) * (cx - b[0]) <= 0) hit.push(a[1] + (b[1] - a[1]) * (cx - a[0]) / (b[0] - a[0]));
+        });
+      });
+      g.ax = cx; g.ay = g.top ? Math.min.apply(0, hit) + 13 : Math.max.apply(0, hit) - 13;
+    });
+    var CH = 166, GAP = 14, PAD = 10, BAND = 200, ZOOMW = 215; // ZOOMW: 오른쪽 아래 확대 단추 자리(아래 줄 카드가 안 가리게 비움)
+    var rowT = groups.filter(function (g) { return g.top; }), rowB = groups.filter(function (g) { return !g.top; });
+    // 카드 자리: 자기 호실 바로 위(아래)에 두되 서로 안 겹치게 밀어 놓음 — 왼쪽부터 민 것과 오른쪽부터 민 것의 가운데
+    function place(row, y, keepR) {
+      var n = row.length; if (!n) return;
+      row.sort(function (a, b) { return a.ax - b.ax; });
+      var w = Math.min(226, (W - 2 * PAD - (keepR || 0) - GAP * (n - 1)) / n), lo = X0 + PAD, hi = X0 + W - PAD - w - (keepR || 0), i;
+      var f = row.map(function (g) { return g.ax - w / 2; }), b = f.slice();
+      for (i = 0; i < n; i++) f[i] = Math.max(f[i], i ? f[i - 1] + w + GAP : lo);
+      for (i = n - 1; i >= 0; i--) f[i] = Math.min(f[i], i < n - 1 ? f[i + 1] - w - GAP : hi);
+      for (i = n - 1; i >= 0; i--) b[i] = Math.min(b[i], i < n - 1 ? b[i + 1] - w - GAP : hi);
+      for (i = 0; i < n; i++) b[i] = Math.max(b[i], i ? b[i - 1] + w + GAP : lo);
+      row.forEach(function (g, k) { g.x = (f[k] + b[k]) / 2; g.y = y; g.w = w; });
+    }
+    place(rowT, Y0 - BAND + 16); place(rowB, Y0 + H + 18, ZOOMW);
+    var vy = Y0 - (rowT.length ? BAND : 0), vh = H + (rowT.length ? BAND : 0) + (rowB.length ? BAND : 0);
+    // 항공사진 위·아래 끝을 바탕색으로 풀어 카드 줄과 자연스럽게 잇기
+    var defs = $('defs', svg), dim = $('.fp-dim', svg);
+    if (defs && dim) {
+      [['coFadeT', 1, 0], ['coFadeB', 0, 1]].forEach(function (d) {
+        var lg = sv('linearGradient', { id: d[0], x1: 0, y1: 0, x2: 0, y2: 1 });
+        lg.appendChild(sv('stop', { offset: 0, 'stop-color': '#2a2d36', 'stop-opacity': d[1] })); lg.appendChild(sv('stop', { offset: 1, 'stop-color': '#2a2d36', 'stop-opacity': d[2] }));
+        defs.appendChild(lg);
+      });
+      var after = dim.nextSibling;
+      if (rowT.length) dim.parentNode.insertBefore(sv('rect', { x: 0, y: -2, width: 2400, height: Y0 + 30, fill: 'url(#coFadeT)', 'class': 'fp-co-fade' }), after);
+      if (rowB.length) dim.parentNode.insertBefore(sv('rect', { x: 0, y: Y0 + H - 70, width: 2400, height: 126, fill: 'url(#coFadeB)', 'class': 'fp-co-fade' }), after);
+    }
+    var layer = sv('g', { 'class': 'fp-co' });
+    groups.forEach(function (g) {
+      var u0 = g.units[0], c = displayColor(u0), bs = brandsOf(u0), name = bs.join(' · '), w = g.w, x = g.x, y = g.y, cx = x + w / 2;
+      var nos = g.units.map(function (u) { return u.no; });
+      var range = nos.length > 1 ? nos[0] + '~' + nos[nos.length - 1] + '호' : nos[0] + '호';
+      var el = sv('g', { 'class': 'co' + (g.top ? ' co-top' : ' co-bot'), 'data-nos': nos.join(','), 'data-cd': u0.dong, tabindex: 0, role: 'button', 'aria-label': name + ' ' + range + ' · ' + displayLabel(u0) });
+      el.style.setProperty('--c', c.color); el.style.setProperty('--ct', c.text);
+      el.appendChild(sv('line', { 'class': 'co-line', x1: cx, y1: g.top ? y + CH : y, x2: g.ax, y2: g.ay }));
+      el.appendChild(sv('circle', { 'class': 'co-dot', cx: g.ax, cy: g.ay, r: 6.5 }));
+      el.appendChild(sv('rect', { 'class': 'co-box', x: x, y: y, width: w, height: CH, rx: 4 }));
+      el.appendChild(sv('rect', { 'class': 'co-in', x: x + 2.5, y: y + 34, width: w - 5, height: CH - 36.5, rx: 2 }));
+      el.appendChild(sv('text', { 'class': 'co-st', x: cx, y: y + 23.5 }, displayLabel(u0)));
+      var logos = bs.map(logoOf), lx = x + 18, lw = w - 36, ly = y + 44, lh = 58, hasLogo = logos.length && logos.every(Boolean);
+      if (hasLogo) {
+        var each = (lh - (logos.length - 1) * 6) / logos.length;
+        logos.forEach(function (src, k) { el.appendChild(sv('image', { href: src, x: lx, y: ly + k * (each + 6), width: lw, height: each, preserveAspectRatio: 'xMidYMid meet', 'class': 'co-logo' })); });
+      } else { // 로고가 없으면 이름을 크게 한 번만(두 낱말 이상이면 두 줄) — 아래 이름 줄은 안 씀
+        var sp = name.indexOf(' '), two = sp > 0 && name.length > 6, l1 = two ? name.slice(0, sp) : name, l2 = two ? name.slice(sp + 1) : '';
+        var fs = Math.min(25, (w - 26) / Math.max(emW(l1), emW(l2) || 1));
+        if (l2) { el.appendChild(sv('text', { 'class': 'co-wm', x: cx, y: y + 76, 'font-size': fs }, l1)); el.appendChild(sv('text', { 'class': 'co-wm', x: cx, y: y + 76 + fs * 1.22, 'font-size': fs }, l2)); }
+        else el.appendChild(sv('text', { 'class': 'co-wm', x: cx, y: y + 96, 'font-size': fs }, l1));
+      }
+      if (hasLogo) el.appendChild(sv('text', { 'class': 'co-nm', x: cx, y: y + 130, 'font-size': Math.max(13, Math.min(21, (w - 20) / emW(name))) }, name));
+      el.appendChild(sv('text', { 'class': 'co-no', x: cx, y: y + 154 }, range));
+      var us = function () { return $$('.u', fp).filter(function (q) { return nos.indexOf(q.getAttribute('data-no')) >= 0; }); };
+      el.addEventListener('mouseenter', function () { us().forEach(function (q) { q.classList.add('hl'); }); });
+      el.addEventListener('mouseleave', function () { us().forEach(function (q) { q.classList.remove('hl'); }); });
+      el.addEventListener('click', function () { selectUnit(fp, nos[0]); });
+      el.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selectUnit(fp, nos[0]); } });
+      layer.appendChild(el);
+    });
+    svg.appendChild(layer);
+    svg.setAttribute('data-vb0', vb.join(' '));
+    fp.classList.add('fp-co-on');
+    return { svg: svg, vb0: vb.join(' '), vb1: [X0, vy, W, vh].join(' '), hint: ((Y0 + H - 150 - vy) / vh * 100).toFixed(1) + '%' }; // 안내 띠는 호실 줄과 217m 표시 사이에
+  }
+
   $$('[data-fp]').forEach(function (fp) {
     fp.dataset.mode = 'lease'; fp.dataset.dong = 'all';
+    var co = fp.classList.contains('fp-full') ? buildCallouts(fp) : null;
+    // MD zone 보기에서는 카드를 접고 원래 크기로 — 입점 현황 보기에서만 카드 줄만큼 위아래로 넓힘
+    function coMode() {
+      if (!co) return;
+      var z = fp.dataset.mode === 'zone';
+      co.svg.setAttribute('viewBox', z ? co.vb0 : co.vb1);
+      if (fp.classList.contains('zoomed')) { svg.style.width = svg.style.minWidth = stage.style.height = ''; H0 = 0; fp.classList.remove('zoomed'); zoomBtns(); }
+      var hi = $('.fp-hint', fp); if (hi) hi.style.top = z ? '' : co.hint;
+    }
+    coMode();
     // 배치도 바탕 항공사진(230KB)은 배치도가 가까워지면 받음
     var fimg = $('.fp-img', fp);
     if (fimg && fimg.getAttribute('data-href')) {
@@ -334,7 +443,7 @@
       if ('IntersectionObserver' in window) { var lo = new IntersectionObserver(function (es) { if (es[0].isIntersecting) { lo.disconnect(); setImg(); } }, { rootMargin: '900px 0px' }); lo.observe(fp); } else setImg();
     }
     paint(fp);
-    $$('[data-mode]', fp).forEach(function (b) { b.addEventListener('click', function () { $$('[data-mode]', fp).forEach(function (x) { x.classList.toggle('on', x === b); }); fp.dataset.mode = b.dataset.mode; paint(fp); }); });
+    $$('[data-mode]', fp).forEach(function (b) { b.addEventListener('click', function () { $$('[data-mode]', fp).forEach(function (x) { x.classList.toggle('on', x === b); }); fp.dataset.mode = b.dataset.mode; paint(fp); coMode(); }); });
     $$('[data-dong]', fp).forEach(function (b) { b.addEventListener('click', function () { $$('[data-dong]', fp).forEach(function (x) { x.classList.toggle('on', x === b); }); fp.dataset.dong = b.dataset.dong; paint(fp); goDong(b.dataset.dong); }); });
     var hover = matchMedia('(hover:hover)').matches;
     $$('.u', fp).forEach(function (g) {
@@ -647,7 +756,8 @@
     if (mini) {
       var src = $('.fp-svg', fpBox), svg = src && src.cloneNode(true);
       if (svg) {
-        $$('defs, .walkers', svg).forEach(function (x) { x.parentNode.removeChild(x); });
+        $$('defs, .walkers, .fp-co, .fp-co-fade', svg).forEach(function (x) { x.parentNode.removeChild(x); }); // 브랜드 카드(11-30)는 작은 배치도에 안 넣음
+        if (src.getAttribute('data-vb0')) svg.setAttribute('viewBox', src.getAttribute('data-vb0'));
         var im = $('.fp-img', svg); if (im && im.getAttribute('data-href')) { im.setAttribute('href', im.getAttribute('data-href')); im.removeAttribute('data-href'); }
         svg.removeAttribute('aria-label'); svg.setAttribute('class', 'md-mini-svg');
         $$('.u', svg).forEach(function (g) {
