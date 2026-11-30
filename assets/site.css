@@ -278,11 +278,11 @@ body:not(.is-home) .hd{background:rgba(255,255,255,.94);backdrop-filter:blur(12p
 .u.on polygon{stroke:#FFD2BF;animation:sel 1.4s ease-in-out infinite}
 @keyframes sel{50%{stroke-width:8}}
 .wk{fill:#FFB596;opacity:.9}.wk2{fill:#9ED8F5}
-.measure{stroke:var(--orange);stroke-width:3;stroke-dasharray:1900;stroke-dashoffset:1900;transition:stroke-dashoffset 2.2s var(--ease)}
+.measure{stroke:#B4BAC8;stroke-width:3;stroke-dasharray:1900;stroke-dashoffset:1900;transition:stroke-dashoffset 2.2s var(--ease)}
 .in .measure,.fp-full .measure{stroke-dashoffset:0}
-.measure-end{stroke:var(--orange);stroke-width:3}
-.measure-pill{fill:var(--orange)}
-.measure-t{fill:#fff;font-size:22px;font-weight:900;text-anchor:middle}
+.measure-end{stroke:#B4BAC8;stroke-width:3}
+.measure-pill{fill:#B4BAC8}
+.measure-t{fill:#1F2761;font-size:22px;font-weight:900;text-anchor:middle}
 .anno-t{fill:rgba(255,255,255,.88);font-size:17px;font-weight:700}
 .anno-road{fill:rgba(255,255,255,.55);font-size:18px;font-weight:700;letter-spacing:.2em}
 /* 11-09 배치도 방향 표시: 화살표는 글자와 같은 색, 엘리베이터 점은 회색 동그라미 */
@@ -1110,9 +1110,13 @@ picture{display:contents}
 .co-wm{fill:var(--navy);font-weight:900;text-anchor:middle}
 .co-nm{fill:var(--navy);font-weight:800;text-anchor:middle}
 .co-no{fill:#5B6275;font-size:17.5px;font-weight:700;text-anchor:middle}
-.co-line{stroke:rgba(255,255,255,.8);stroke-width:2;stroke-dasharray:7 6;pointer-events:none;transition:stroke .2s}
+.co-line{stroke:rgba(255,255,255,.8);stroke:color-mix(in srgb,var(--c) 55%,#fff);stroke-width:2.2;stroke-dasharray:7 6;pointer-events:none;transition:stroke .2s}
 .co-dot{fill:var(--c);stroke:#fff;stroke-width:3;pointer-events:none}
 .co:hover .co-box,.co:focus .co-box,.co.on .co-box{stroke:var(--orange);stroke-width:4}
 .co:hover .co-line,.co:focus .co-line,.co.on .co-line{stroke:var(--orange);stroke-width:3;stroke-dasharray:none}
 .co.dim{opacity:.22}
 .u.hl polygon{fill-opacity:1;stroke:var(--orange);stroke-width:5}
+
+/* 11-30 MD 구성 카드 5개: F&B 를 두 칸으로 넓혀 줄을 꽉 채움(3칸·2칸 격자), 한 칸 격자에서는 풀기 */
+.zones .zone-wide{grid-column:span 2}
+@media(max-width:560px){.zones .zone-wide{grid-column:auto}}

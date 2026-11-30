@@ -347,25 +347,30 @@
       else cur = null;
     });
     if (!groups.length) return null;
-    // 점선이 닿는 자리: 묶음 가운데 세로선이 호실 테두리와 만나는 곳에서 안쪽으로 조금 — 호실 번호 글자를 가리지 않게 카드 쪽 변 가까이에
+    // 점선이 닿는 점: 묶음의 한가운데(분양대행 요청 11-30 — 여러 호실이면 그 호실들 가운데).
+    //   호실이 짝수면 가운데 두 호실이 맞닿은 변의 중점, 홀수면 가운데 호실의 중심. 호실 번호 글자와 겹치면 글자만 피해 카드 쪽으로 조금 옮김
+    function ptsOf(u) { return u.poly.split(/\s+/).map(function (p) { var q = p.split(','); return [+q[0], +q[1]]; }); }
+    function boxMid(ps) { var xs = ps.map(function (p) { return p[0]; }), ys = ps.map(function (p) { return p[1]; }); return [(Math.min.apply(0, xs) + Math.max.apply(0, xs)) / 2, (Math.min.apply(0, ys) + Math.max.apply(0, ys)) / 2]; }
     groups.forEach(function (g) {
-      var xs = [], polys = g.units.map(function (u) { return u.poly.split(/\s+/).map(function (p) { var q = p.split(','); xs.push(+q[0]); return [+q[0], +q[1]]; }); });
-      var cx = (Math.min.apply(0, xs) + Math.max.apply(0, xs)) / 2, hit = [];
-      polys.forEach(function (pt) {
-        pt.forEach(function (a, i) {
-          var b = pt[(i + 1) % pt.length];
-          if (a[0] !== b[0] && (cx - a[0]) * (cx - b[0]) <= 0) hit.push(a[1] + (b[1] - a[1]) * (cx - a[0]) / (b[0] - a[0]));
-        });
+      var n = g.units.length, c;
+      if (n % 2 === 0) {
+        var a = ptsOf(g.units[n / 2 - 1]), b = ptsOf(g.units[n / 2]);
+        var sh = a.filter(function (p) { return b.some(function (q) { return q[0] === p[0] && q[1] === p[1]; }); });
+        c = sh.length >= 2 ? [(sh[0][0] + sh[1][0]) / 2, (sh[0][1] + sh[1][1]) / 2] : boxMid(a.concat(b));
+      } else c = boxMid(ptsOf(g.units[(n - 1) / 2]));
+      g.units.forEach(function (u) {
+        var t = $('.u[data-no="' + u.no + '"] text', svg); if (!t) return;
+        var tx = +t.getAttribute('x'), ty = +t.getAttribute('y');
+        if (Math.abs(c[0] - tx) < 25 && c[1] > ty - 22 && c[1] < ty + 8) c[1] = g.top ? ty - 24 : ty + 11;
       });
-      g.ax = cx; g.ay = g.top ? Math.min.apply(0, hit) + 13 : Math.max.apply(0, hit) - 13;
+      g.ax = c[0]; g.ay = c[1];
     });
     var CH = 166, GAP = 14, PAD = 10, BAND = 200, ZOOMW = 215; // ZOOMW: 오른쪽 아래 확대 단추 자리(아래 줄 카드가 안 가리게 비움)
     var rowT = groups.filter(function (g) { return g.top; }), rowB = groups.filter(function (g) { return !g.top; });
     // 카드 자리: 자기 호실 바로 위(아래)에 두되 서로 안 겹치게 밀어 놓음 — 왼쪽부터 민 것과 오른쪽부터 민 것의 가운데
-    function place(row, y, keepR) {
-      var n = row.length; if (!n) return;
+    function place(row, y, w, lo, hi) {
+      var n = row.length, i; if (!n) return;
       row.sort(function (a, b) { return a.ax - b.ax; });
-      var w = Math.min(226, (W - 2 * PAD - (keepR || 0) - GAP * (n - 1)) / n), lo = X0 + PAD, hi = X0 + W - PAD - w - (keepR || 0), i;
       var f = row.map(function (g) { return g.ax - w / 2; }), b = f.slice();
       for (i = 0; i < n; i++) f[i] = Math.max(f[i], i ? f[i - 1] + w + GAP : lo);
       for (i = n - 1; i >= 0; i--) f[i] = Math.min(f[i], i < n - 1 ? f[i + 1] - w - GAP : hi);
@@ -373,7 +378,15 @@
       for (i = 0; i < n; i++) b[i] = Math.max(b[i], i ? b[i - 1] + w + GAP : lo);
       row.forEach(function (g, k) { g.x = (f[k] + b[k]) / 2; g.y = y; g.w = w; });
     }
-    place(rowT, Y0 - BAND + 16); place(rowB, Y0 + H + 18, ZOOMW);
+    var wT = Math.min(226, (W - 2 * PAD - GAP * (rowT.length - 1)) / (rowT.length || 1));
+    place(rowT, Y0 - BAND + 16, wT, X0 + PAD, X0 + W - PAD - wT);
+    // 아래 줄: 입점 확정은 왼쪽 아래에 모으고(분양대행 요청 11-30), 영업 중은 그 오른쪽에서 자기 호실 아래에
+    var isFix = function (g) { return g.units[0].s.lease === 'leased'; };
+    var fixB = rowB.filter(isFix).sort(function (a, b) { return a.ax - b.ax; }), opB = rowB.filter(function (g) { return !isFix(g); });
+    var sepB = fixB.length && opB.length ? GAP * 2 : 0, yB = Y0 + H + 18;
+    var wB = Math.min(226, (W - 2 * PAD - ZOOMW - sepB - GAP * (rowB.length - 1)) / (rowB.length || 1));
+    fixB.forEach(function (g, i) { g.x = X0 + PAD + i * (wB + GAP); g.y = yB; g.w = wB; });
+    place(opB, yB, wB, X0 + PAD + fixB.length * (wB + GAP) + sepB, X0 + W - PAD - wB - ZOOMW);
     var vy = Y0 - (rowT.length ? BAND : 0), vh = H + (rowT.length ? BAND : 0) + (rowB.length ? BAND : 0);
     // 항공사진 위·아래 끝을 바탕색으로 풀어 카드 줄과 자연스럽게 잇기
     var defs = $('defs', svg), dim = $('.fp-dim', svg);
@@ -419,6 +432,7 @@
       layer.appendChild(el);
     });
     svg.appendChild(layer);
+    var anno = $('.fp-anno', svg); if (anno) svg.appendChild(anno); // 217m·방향 글자는 점선 위에 오게 맨 뒤로
     svg.setAttribute('data-vb0', vb.join(' '));
     fp.classList.add('fp-co-on');
     return { svg: svg, vb0: vb.join(' '), vb1: [X0, vy, W, vh].join(' '), hint: ((Y0 + H - 150 - vy) / vh * 100).toFixed(1) + '%' }; // 안내 띠는 호실 줄과 217m 표시 사이에
