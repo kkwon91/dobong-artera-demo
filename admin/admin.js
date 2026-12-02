@@ -96,7 +96,7 @@
   var OPS = 'artera.ops.v';
   try { if (localStorage.getItem(OPS) !== '20261109') { localStorage.removeItem(KEY); localStorage.removeItem('artera.events.v1'); localStorage.setItem(OPS, '20261109'); Object.keys(db).forEach(function (k) { delete db[k]; }); } } catch (e) { /* 무시 */ }
   // 11-23 LOI 호실 재설정(분양대행 요청): 이 브라우저의 호실 변경분 한 번 비움
-  try { if (localStorage.getItem('artera.state.v') !== '20261130') { if (db.state) { delete db.state; localStorage.setItem(KEY, JSON.stringify(db)); } localStorage.setItem('artera.state.v', '20261130'); } } catch (e) { /* 무시 */ }
+  try { if (localStorage.getItem('artera.state.v') !== '20261202') { if (db.state) { delete db.state; localStorage.setItem(KEY, JSON.stringify(db)); } localStorage.setItem('artera.state.v', '20261202'); } } catch (e) { /* 무시 */ }
   var R = window.ARTERA_REMOTE || { on: false, token: function () { return ''; }, clearToken: function () {} };
   var INQ = [], inqAt = 0;
   function fmtPhone(p) { return String(p || '').replace(/^(\d{3})(\d{3,4})(\d{4})$/, '$1-$2-$3'); }

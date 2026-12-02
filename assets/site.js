@@ -8,7 +8,7 @@
   var cms = {};
   try { cms = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { cms = {}; }
   // 11-23 LOI 호실 재설정: 관리자에서 바꿔 둔 호실 상태(이 브라우저에만 저장)를 한 번 비워 새 기준값이 보이게
-  try { if (localStorage.getItem('artera.state.v') !== '20261130') { if (cms.state) { delete cms.state; localStorage.setItem(KEY, JSON.stringify(cms)); } localStorage.setItem('artera.state.v', '20261130'); } } catch (e) { /* 무시 */ }
+  try { if (localStorage.getItem('artera.state.v') !== '20261202') { if (cms.state) { delete cms.state; localStorage.setItem(KEY, JSON.stringify(cms)); } localStorage.setItem('artera.state.v', '20261202'); } } catch (e) { /* 무시 */ }
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
@@ -225,7 +225,9 @@
     var rows = [];
     if (C.opSold) rows.push([OS.label, C.opSold, OS.color, names(isOpSold)]);
     if (C.avail) rows.push([AV.label, C.avail, AV.color, names(isAvail) + ' ' + rangeOf(nos(isAvail)) + ' · <span class="nw">영업 중인 채로 분양</span>']);
-    if (C.leased) rows.push([LEASE.leased.label, C.leased, LEASE.leased.color, names(function (u) { return u.s.lease === 'leased'; })]);
+    var isFixU = function (u) { return u.s.lease === 'leased'; }, fixAvail = nos(function (u) { return isFixU(u) && u.s.sale === 'available'; });
+    // 입점 확정 호실 가운데 분양 가능한 호실이 있으면 호실 번호와 함께 알림(12-02)
+    if (C.leased) rows.push([LEASE.leased.label, C.leased, LEASE.leased.color, names(isFixU) + (fixAvail.length ? ' ' + rangeOf(fixAvail) + ' · <span class="nw">분양 가능</span>' : '')]);
     rows.push([LOI_LONG, C.loiDeals, LEASE.loi.color, C.loi + '개 호실 · <span class="nw">입점 확정 아님</span>', '건']);
     if (C.soldOpen) rows.push([SO.label, C.soldOpen, SO.color, nos(soldOpen).join(' · ') + '호 · <span class="nw">임차인 모집 중</span>']);
     box.innerHTML = rows.map(function (s) { return '<div class="stat" style="--c:' + s[2] + '"><b><span data-count-to="' + s[1] + '">' + s[1] + '</span><small>' + (s[4] || '실') + '</small></b><span><span>' + s[0].replace(/ \(([^)]+)\)$/, ' <span class="nw">($1)</span>') + '</span></span><small class="d">' + s[3] + '</small></div>'; }).join('');
