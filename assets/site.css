@@ -1120,3 +1120,6 @@ picture{display:contents}
 /* 11-30 MD 구성 카드 5개: F&B 를 두 칸으로 넓혀 줄을 꽉 채움(3칸·2칸 격자), 한 칸 격자에서는 풀기 */
 .zones .zone-wide{grid-column:span 2}
 @media(max-width:560px){.zones .zone-wide{grid-column:auto}}
+
+/* 홈 브랜드 칸: 두 칸 배치에서 개수가 홀수면 마지막 카드를 한 줄로(빈칸 방지) */
+@media(max-width:900px){.brand-row .brand:last-child:nth-child(odd){grid-column:1/-1}}

@@ -8,7 +8,7 @@
   var cms = {};
   try { cms = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { cms = {}; }
   // 11-23 LOI 호실 재설정: 관리자에서 바꿔 둔 호실 상태(이 브라우저에만 저장)를 한 번 비워 새 기준값이 보이게
-  try { if (localStorage.getItem('artera.state.v') !== '20261202') { if (cms.state) { delete cms.state; localStorage.setItem(KEY, JSON.stringify(cms)); } localStorage.setItem('artera.state.v', '20261202'); } } catch (e) { /* 무시 */ }
+  try { if (localStorage.getItem('artera.state.v') !== '20261207') { if (cms.state) { delete cms.state; localStorage.setItem(KEY, JSON.stringify(cms)); } localStorage.setItem('artera.state.v', '20261207'); } } catch (e) { /* 무시 */ }
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
@@ -266,6 +266,15 @@
       var lg = logoOf(x.brand);
       return '<div class="brand"><span class="bs" style="background:' + x.c.color + '">' + esc(x.label) + '</span><div class="blogo">' + (lg ? '<img src="' + lg + '" alt="' + esc(x.brand) + ' 로고" loading="lazy">' : '<b class="bn">' + esc(x.brand) + '</b>') + '</div>' + (lg ? '<b class="bn2">' + esc(x.brand) + '</b>' : '') + '<span class="bu">' + rangeOf(x.units) + ' · ' + esc((x.note || '').split('·')[0]) + '</span></div>';
     }).join('');
+    // 마지막 줄에 카드 한두 개만 남아 빈칸이 크게 생기지 않게, 폭에 들어가는 칸 수 가운데 빈칸이 가장 적은 칸 수를 고름(900px 이하 2칸은 그대로)
+    var fitCols = function () {
+      var n = list.length, max = Math.floor(box.clientWidth / 150);
+      if (!n || max < 3 || window.matchMedia('(max-width:900px)').matches) { box.style.gridTemplateColumns = ''; return; }
+      var best = max, gap = max;
+      for (var c = max; c >= Math.max(3, max - 3); c--) { var g = (c - n % c) % c; if (g < gap) { gap = g; best = c; } }
+      box.style.gridTemplateColumns = 'repeat(' + best + ',1fr)';
+    };
+    fitCols(); window.addEventListener('resize', fitCols);
   });
 
   // ── 인터랙티브 배치도
