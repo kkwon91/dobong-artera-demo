@@ -8,7 +8,7 @@
   var cms = {};
   try { cms = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { cms = {}; }
   // 11-23 LOI 호실 재설정: 관리자에서 바꿔 둔 호실 상태(이 브라우저에만 저장)를 한 번 비워 새 기준값이 보이게
-  try { if (localStorage.getItem('artera.state.v') !== '20261207b') { if (cms.state) { delete cms.state; localStorage.setItem(KEY, JSON.stringify(cms)); } localStorage.setItem('artera.state.v', '20261207b'); } } catch (e) { /* 무시 */ }
+  try { if (localStorage.getItem('artera.state.v') !== '20261211') { if (cms.state) { delete cms.state; localStorage.setItem(KEY, JSON.stringify(cms)); } localStorage.setItem('artera.state.v', '20261211'); } } catch (e) { /* 무시 */ }
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
