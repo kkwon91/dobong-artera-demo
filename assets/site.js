@@ -8,7 +8,7 @@
   var cms = {};
   try { cms = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { cms = {}; }
   // 11-23 LOI 호실 재설정: 관리자에서 바꿔 둔 호실 상태(이 브라우저에만 저장)를 한 번 비워 새 기준값이 보이게
-  try { if (localStorage.getItem('artera.state.v') !== '20261211') { if (cms.state) { delete cms.state; localStorage.setItem(KEY, JSON.stringify(cms)); } localStorage.setItem('artera.state.v', '20261211'); } } catch (e) { /* 무시 */ }
+  try { if (localStorage.getItem('artera.state.v') !== '20261216') { if (cms.state) { delete cms.state; localStorage.setItem(KEY, JSON.stringify(cms)); } localStorage.setItem('artera.state.v', '20261216'); } } catch (e) { /* 무시 */ }
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
@@ -349,14 +349,22 @@
     var svg = $('.fp-svg', fp); if (!svg) return null;
     var vb = (svg.getAttribute('viewBox') || '').trim().split(/[\s,]+/).map(Number); if (vb.length !== 4) return null;
     var X0 = vb[0], Y0 = vb[1], W = vb[2], H = vb[3];
-    var groups = [], cur = null;
-    UNITS.forEach(function (u) {
-      var has = brandsOf(u).length && u.s.lease !== 'open';
-      var key = has ? [u.dong, u.s.lease, u.s.sale, brandText(u)].join('|') : '';
-      if (has && cur && cur.key === key) cur.units.push(u);
-      else if (has) { cur = { key: key, units: [u], top: u.s.lease === 'loi' }; groups.push(cur); }
-      else cur = null;
+    // 브랜드마다 이어진 호실을 한 묶음으로 — 한 호실에 LOI 가 둘이면 두 묶음에 걸치고, 호실이 똑같은 브랜드끼리는 카드 한 장에 함께(12-16)
+    var groups = [], run = {};
+    UNITS.forEach(function (u, i) {
+      if (u.s.lease === 'open') return;
+      brandsOf(u).forEach(function (b) {
+        var key = [u.dong, u.s.lease, u.s.sale, b].join('|'), r = run[key];
+        if (r && r.last === i - 1) { r.units.push(u); r.last = i; }
+        else if (!r || r.last !== i) { run[key] = { units: [u], last: i, brands: [b], top: u.s.lease === 'loi' }; groups.push(run[key]); }
+      });
     });
+    groups = groups.reduce(function (out, g) {
+      var id = function (x) { return x.units.map(function (u) { return u.no; }).join(); };
+      var same = out.filter(function (x) { return id(x) === id(g); })[0];
+      if (same) same.brands = same.brands.concat(g.brands); else out.push(g);
+      return out;
+    }, []);
     if (!groups.length) return null;
     // 점선이 닿는 점: 묶음의 한가운데(분양대행 요청 11-30 — 여러 호실이면 그 호실들 가운데).
     //   호실이 짝수면 가운데 두 호실이 맞닿은 변의 중점, 홀수면 가운데 호실의 중심. 호실 번호 글자와 겹치면 글자만 피해 카드 쪽으로 조금 옮김
@@ -413,7 +421,7 @@
     }
     var layer = sv('g', { 'class': 'fp-co' });
     groups.forEach(function (g) {
-      var u0 = g.units[0], c = displayColor(u0), bs = brandsOf(u0), name = bs.join(' · '), w = g.w, x = g.x, y = g.y, cx = x + w / 2;
+      var u0 = g.units[0], c = displayColor(u0), bs = g.brands, name = bs.join(' · '), w = g.w, x = g.x, y = g.y, cx = x + w / 2;
       var nos = g.units.map(function (u) { return u.no; });
       var range = nos.length > 1 ? nos[0] + '~' + nos[nos.length - 1] + '호' : nos[0] + '호';
       var el = sv('g', { 'class': 'co' + (g.top ? ' co-top' : ' co-bot'), 'data-nos': nos.join(','), 'data-cd': u0.dong, tabindex: 0, role: 'button', 'aria-label': name + ' ' + range + ' · ' + displayLabel(u0) });
